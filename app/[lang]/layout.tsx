@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { Analytics } from '@vercel/analytics/next';
 import { Nav } from '@/components/nav';
 import { SITE, setup } from '@/lib/page';
 import '../globals.css';
@@ -16,5 +17,7 @@ export default async function Layout({ children, params }: { children: ReactNode
     <script dangerouslySetInnerHTML={{ __html: THEME }} />
     <a className="skip" href="#main">{t.nav.skip}</a><Nav lang={lang} t={t.nav} fly={t.fly.nav} auth={t.auth} />
     <main id="main">{children}</main>
-    <footer>{t.draftNote && <p>{t.draftNote}</p>}<p>{t.home.legal} <a href={to('/about')}>{t.nav.about}</a></p></footer></body></html>;
+    <footer>{t.draftNote && <p>{t.draftNote}</p>}<p>{t.home.legal} <a href={to('/about')}>{t.nav.about}</a></p></footer>
+    {/* The counting script only exists on Vercel, so it stays off everywhere else. */}
+    {process.env.VERCEL && <Analytics />}</body></html>;
 }

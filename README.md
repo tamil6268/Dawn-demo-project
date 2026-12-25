@@ -42,6 +42,7 @@ App on http://localhost:3000, Grafana on http://localhost:3001 (user `admin`, pa
 1. Import the GitHub repository in Vercel. No build settings need changing.
 2. Add a Postgres database (Neon, from the Vercel Marketplace) and make sure `DATABASE_URL` is set. Use the pooled address.
 3. Set `NEXT_PUBLIC_SITE_URL` to the final address, then redeploy.
+4. To count visitors, open Analytics in the project and enable it, then redeploy. The counting script loads only on Vercel.
 
 Do not skip step 2. Without a database, each Vercel server keeps its own memory, so a signature saved on one can be missing on the next.
 
