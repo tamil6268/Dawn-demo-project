@@ -11,7 +11,7 @@ export const generateStaticParams = () => [{ lang: 'en' }, { lang: 'mi' }];
 export default async function Layout({ children, params }: { children: ReactNode; params: Promise<{ lang: string }> }) {
   const { lang, t, to } = await setup(params);
   return <html lang={lang === 'en' ? 'en-NZ' : 'mi'} className={archivo.variable} data-scroll-behavior="smooth"><body>
-    <a className="skip" href="#main">{t.nav.skip}</a><Nav lang={lang} t={t.nav} />
+    <a className="skip" href="#main">{t.nav.skip}</a><Nav lang={lang} t={t.nav} fly={t.fly.nav} />
     <main id="main">{children}</main>
     <footer>{t.draftNote && <p>{t.draftNote}</p>}<p>{t.home.legal} <a href={to('/about')}>{t.nav.about}</a></p></footer></body></html>;
 }

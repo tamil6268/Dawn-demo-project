@@ -66,3 +66,48 @@ export function blockers(u: { stage: number; stopped: boolean; steps: Step[]; si
   }
   return out;
 }
+
+// Flight readiness
+export const ZONES = ['nose', 'avionics', 'tanks', 'engine', 'wings', 'gear'] as const;
+export type Zone = (typeof ZONES)[number];
+export const PHASES = [['safe', 30], ['inspect', 70], ['fix', 60], ['refuel', 50], ['decide', 30]] as const;
+export const TURN_MINUTES = PHASES.reduce((s, p) => s + p[1], 0);
+export const FIX_MINUTES = 15;
+export type LifePart = { id: string; used: number; lim: number; plan_after: number | null };
+
+/** Why a vehicle cannot be cleared. An empty list means two people may now decide. */
+export function flightBlockers(f: { status: string; late: boolean; openChecks: number; problems: string[]; parts: LifePart[] }) {
+  const out: string[] = [];
+  if (f.status === 'nogo') out.push('nogo');
+  if (f.late) out.push('late');
+  if (f.openChecks) out.push(`checks:${f.openChecks}`);
+  f.problems.forEach(p => out.push(`problem:${p}`));
+  f.parts.filter(p => p.used + 1 > p.lim).forEach(p => out.push(`part:${p.id}`));
+  return out;
+}
+
+/** The last flight this part may make, counting the next flight as `next`. */
+export const lastFlight = (p: LifePart, next: number) => next - 1 + p.lim - p.used;
+
+/** Flights used after each coming flight, with a planned change taken into account. */
+export function lifeAhead(p: LifePart, next: number, count = 6) {
+  let used = p.used, over = false;
+  return Array.from({ length: count }, (_, i) => {
+    const flight = next + i, changed = p.plan_after !== null && flight === p.plan_after + 1;
+    if (changed) used = 0;
+    used++;
+    const state = used > p.lim ? (over ? 'over' : 'first') : changed ? 'new' : 'ok';
+    over = used > p.lim;
+    return { flight, used, state };
+  });
+}
+
+/** The four-hour plan against the clock. */
+export function phaseStates(elapsed: number, done: Partial<Record<(typeof PHASES)[number][0], boolean>>) {
+  let at = 0;
+  return PHASES.map(([id, minutes]) => {
+    const from = at; at += minutes;
+    const over = !done[id] && elapsed > at ? Math.floor(elapsed - at) : 0;
+    return { id, from, minutes, over, state: done[id] ? 'done' : elapsed >= from ? 'now' : 'todo' };
+  });
+}

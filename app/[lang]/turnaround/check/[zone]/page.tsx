@@ -1,0 +1,13 @@
+import { notFound } from 'next/navigation'; import { Act } from '@/components/act'; import { CheckZone } from '@/components/check'; import { turnaround } from '@/lib/fly'; import { snagTitle } from '@/lib/fly-view'; import { fill } from '@/lib/i18n'; import { meta, setup } from '@/lib/page'; import { ZONES, type Zone } from '@/lib/rules'; import { people } from '@/lib/store';
+export const dynamic = 'force-dynamic';
+type P = { params: Promise<{ lang: string; zone: string }> };
+export async function generateMetadata({ params }: P) { const { lang, t } = await setup(params), { zone } = await params, z = t.fly.zones[zone] ?? ''; return meta(lang, `/turnaround/check/${zone}`, `${t.fly.tabs[1]}: ${z}`, lang === 'en' ? `Between-flight checks for the ${z.toLowerCase()}, one question at a time, with or without a signal.` : `${t.fly.tabs[1]}, ${z}.`); }
+export default async function Zone({ params }: P) {
+  const { lang, t } = await setup(params), { zone } = await params; if (!ZONES.includes(zone as Zone)) notFound();
+  const f = await turnaround(), staff = await people(), mine = f.snags.filter(s => s.zone === zone), open = mine.filter(s => !s.decision), closed = mine.filter(s => s.decision);
+  const at = ZONES.indexOf(zone as Zone), nextZone = [...ZONES.slice(at + 1), ...ZONES.slice(0, at)].find(z => f.open.some(c => c.zone === z && !c.snag)) ?? null;
+  return <div className="benchbg"><CheckZone key={`${zone}-${f.flight}`} rendered={f.now} lang={lang} t={{ fly: t.fly, bench: t.bench, sign: t.sign, err: t.err }} flight={f.flight} vehicle={f.vehicle} zone={zone} cleared={f.status === 'go'} checks={f.checks.filter(c => c.zone === zone)} people={staff} lives={Object.fromEntries(f.parts.map(p => [p.id, fill(t.fly.fitted, { f: f.flight - p.used, a: p.used, b: p.lim })]))} nextZone={nextZone} />
+    {mine.length > 0 && <div className="snags">{open.map(s => <section className="card" key={s.id}><h2>{snagTitle(t.fly, lang, s)}</h2><p className="soft">{s.id}. {t.fly.wait}.</p><blockquote lang="en">{s.draft}</blockquote><p className="small soft">{t.prob.note}</p>
+      <Act url={`/api/snags/${s.id}`} engineer people={staff} t={{ sign: t.sign, err: t.err }} actions={(['repaired', 'replaced', 'accept'] as const).filter(d => d !== 'replaced' || s.part).map(d => ({ label: t.fly.fix[d], note: t.fly.fixD[d], body: { decision: d }, quiet: d !== 'repaired' }))} /></section>)}
+      {closed.length > 0 && <section><h2>{t.fly.closed}</h2><ul className="log">{closed.map(s => <li key={s.id}><span className="sn">{s.id}</span> {snagTitle(t.fly, lang, s)}. <span className="soft">{fill(t.fly.closedBy, { d: t.fly.fix[s.decision!], p: s.signer })}</span></li>)}</ul></section>}</div>}</div>;
+}

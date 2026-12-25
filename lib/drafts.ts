@@ -29,3 +29,10 @@ export function lotDraft(serial: string, lot: string, name: string, qty: number,
 export function noticeBody(serial: string, family: string, lot: string, name: string, qty: number, leak: number | null) {
   return `Your unit ${family} / ${serial} contains ${qty} parts from lot ${lot} (${name.toLowerCase()}). ${leak === null ? 'We are checking its acceptance records.' : `Its acceptance leak test lost ${leak.toFixed(2)} bar against a limit of ${LEAK_LIMIT.toFixed(2)}.`} We are testing retained samples from the lot and will confirm the result with you.`;
 }
+export const recordingDraft = (seconds: number, at: number) =>
+  `The flight 65 recording shows the radio link dropped for ${seconds} seconds, ${at} seconds into the climb. The link came back by itself. Suggested next check: inspect the antenna connector and cable first, then run the link test for 60 seconds.`;
+export function checkDraft(c: { title_en: string; measure: string | null; lo: number | null; hi: number | null }, value: number | null, part: { name_en: string; used: number; lim: number; spares: number } | null, last: number) {
+  const found = c.measure && value !== null ? `"${c.title_en}" read ${value} ${c.measure}. The limit is ${c.lo} to ${c.hi} ${c.measure}.` : `"${c.title_en}" did not pass after flight ${last}.`;
+  const life = part ? ` ${part.name_en}: ${part.used} of ${part.lim} flights used, ${part.spares} in store.` : '';
+  return `${found}${life} Suggested next step: an engineer looks at it on the vehicle, then the check is repeated.`;
+}

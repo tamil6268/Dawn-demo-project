@@ -58,9 +58,40 @@ create table if not exists audit (
   who text, what text not null, ref text not null, detail jsonb not null default '{}'
 );
 -- History can be added to, never edited.
+-- Flight readiness. A turnaround is the time between one landing and the next flight.
+alter table people drop constraint if exists people_role_check;
+alter table people add constraint people_role_check check (role in ('technician','engineer','lead'));
+create table if not exists turnarounds (
+  flight int primary key, vehicle text not null, starts_at timestamptz, departs_at timestamptz,
+  status text not null default 'open' check (status in ('open','go','nogo','flown')), reason text
+);
+create table if not exists life_parts (
+  id text primary key, name_en text not null, name_mi text not null, used int not null check (used >= 0), lim int not null check (lim > 0),
+  spares int not null check (spares >= 0), spare_lot text, change_minutes int not null, plan_after int, ordered_on date
+);
+create table if not exists checks (
+  id text primary key, zone text not null, sort int not null, title_en text not null, title_mi text not null, ask_en text not null,
+  kind text not null check (kind in ('look','test','measure')), minutes int not null, measure text, lo float8, hi float8, part text references life_parts
+);
+create table if not exists check_runs (
+  id uuid primary key, flight int not null references turnarounds, check_id text not null references checks, ok boolean not null, value float8,
+  void boolean not null default false, signer text not null references people, taken_at timestamptz not null, received_at timestamptz not null default now()
+);
+create unique index if not exists check_runs_once on check_runs (flight, check_id) where ok and not void;
+create sequence if not exists snag_no start 13;
+create table if not exists snags (
+  id text primary key, flight int not null references turnarounds, check_id text not null references checks, data jsonb not null default '{}', draft text not null,
+  opened_at timestamptz not null default now(), decision text check (decision in ('repaired','replaced','accept')), signed_by text references people, closed_at timestamptz
+);
+create unique index if not exists snags_open on snags (flight, check_id) where decision is null;
+-- One engineer and one flight lead, never the same person.
+create table if not exists signoffs (
+  flight int not null references turnarounds, role text not null check (role in ('engineer','lead')), person text not null references people,
+  at timestamptz not null default now(), primary key (flight, role), unique (flight, person)
+);
 create or replace function audit_is_final() returns trigger language plpgsql as $$
 begin raise exception 'audit rows cannot be changed'; end $$;
 drop trigger if exists audit_final on audit;
 create trigger audit_final before update or delete on audit for each row execute function audit_is_final();
 `;
-export const TABLES = 'audit, notices, problems, tests, readings, steps, items, design, units, lots, people';
+export const TABLES = 'signoffs, snags, check_runs, checks, life_parts, turnarounds, audit, notices, problems, tests, readings, steps, items, design, units, lots, people';

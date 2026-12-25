@@ -6,7 +6,7 @@ export class Refused extends Error {
   code: string; status: number;
   constructor(code: string, status = 409) { super(code); this.code = code; this.status = status; }
 }
-export type Person = { id: string; name: string; role: 'technician' | 'engineer' };
+export type Person = { id: string; name: string; role: 'technician' | 'engineer' | 'lead' };
 export type Unit = { serial: string; family: string; design_rev: string; customer: string; stage: number; days: number; due: string | null; kit_done: number; kit_total: number };
 export type Problem = { id: string; serial: string; family: string; lot: string | null; kind: 'reading' | 'leak' | 'hotfire' | 'lot'; data: any; draft: string; sources: Source[]; opened: string; days: number; decision: 'accept' | 'rework' | null; signer: string | null; closed: string | null };
 export type Item = { id: number; parent_id: number | null; position: string; part: string; rev: string; lot: string; lot_status: string; qty: number; signer: string; deviation: string | null };
@@ -16,16 +16,17 @@ const UNIT = `u.serial, u.family, u.design_rev, u.customer, u.stage, (current_da
 const PROBLEM = `select p.id, p.serial, u.family, p.lot, p.kind, p.data, p.draft, p.sources, p.opened_at::date::text opened, (current_date - p.opened_at::date)::int days,
   p.decision, s.name signer, p.closed_at::date::text closed from problems p join units u using (serial) left join people s on s.id = p.signed_by`;
 
-export const people = () => q<Person>('select * from people order by role desc, name');
+export const people = () => q<Person>(`select * from people where role <> 'lead' order by role desc, name`);
 export const steps = (t: Q = q) => t<Step>('select * from steps order by n');
 export const problems = () => q<Problem>(`${PROBLEM} order by p.closed_at desc nulls first, p.opened_at, p.id`);
 export const problem = async (id: string) => (await q<Problem>(`${PROBLEM} where p.id = $1`, [id]))[0];
-const log = (t: Q, who: string | null, what: string, ref: string, detail = {}) =>
+export const log = (t: Q, who: string | null, what: string, ref: string, detail = {}) =>
   t('insert into audit (who, what, ref, detail) values ($1,$2,$3,$4)', [who, what, ref, JSON.stringify(detail)]);
 
-async function signer(t: Q, id: string, engineer = false) {
+export async function signer(t: Q, id: string, engineer = false) {
   const [p] = await t<Person>('select * from people where id = $1', [id]);
   if (!p) throw new Refused('unknown_person', 400);
+  if (p.role === 'lead') throw new Refused('wrong_role', 403); // flight leads decide on flights, not on hardware
   if (engineer && p.role !== 'engineer') throw new Refused('engineer_only', 403);
   return p;
 }

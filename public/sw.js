@@ -7,6 +7,6 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
   if (u.pathname.startsWith('/_next/static/')) { e.respondWith(caches.match(r).then(hit => hit || fetch(r))); return; }
-  if (r.mode === 'navigate' && /^\/(mi\/)?bench\/./.test(u.pathname))
+  if (r.mode === 'navigate' && /^\/(mi\/)?(bench|turnaround\/check)\/./.test(u.pathname))
     e.respondWith((async () => { const c = await caches.open(NAME); try { const res = await fetch(r); if (res.ok) await c.put(u.href, res.clone()); return res; } catch (x) { const hit = await c.match(u.href); if (hit) return hit; throw x; } })());
 });

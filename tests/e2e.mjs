@@ -49,14 +49,44 @@ const suites = {
     await page.getByRole('link', { name: 'See the problem' }).click(); await page.getByText('Step 3 read 80 ppm').waitFor(); await page.getByText('30.0 ppm above').waitFor();
     await page.getByRole('button', { name: 'Use as is' }).click(); await page.getByText('Use as is, signed by').waitFor(); await go('/bench/0153'); await page.getByRole('heading', { name: 'Tighten the thruster bracket' }).waitFor();
   },
+  async fly({ page, go, shot, base }) {
+    await go('/turnaround'); await page.getByRole('heading', { name: 'Not ready yet' }).waitFor(); await page.getByText('Kārearea 02 has 8 checks and 1 problem open before flight 66.').waitFor(); await page.getByText('2 h 14 min').waitFor(); await page.waitForTimeout(800); await shot('fly-turn');
+    await page.getByRole('button', { name: /Landing gear/ }).click(); await page.getByRole('heading', { name: 'Landing gear: 0 of 3 signed' }).waitFor();
+    await go('/turnaround/decision'); await page.getByText('Before anyone can sign').waitFor(); assert.equal(await page.getByRole('button', { name: 'Sign as engineer' }).count(), 0); await shot('fly-blocked');
+    await go('/turnaround/check/avionics'); await page.getByRole('heading', { name: 'This check waits for an engineer.' }).waitFor(); await shot('fly-problem'); await page.getByRole('button', { name: 'Repaired' }).click();
+    await page.getByRole('heading', { name: /Run the radio link test/ }).waitFor(); await page.getByRole('button', { name: 'Passed', exact: true }).click(); await page.getByRole('button', { name: 'Sign this check' }).click(); await page.getByRole('heading', { name: 'Every check here is signed.' }).waitFor();
+    const zone = async (z, acts) => { await go(`/turnaround/check/${z}`); for (const a of acts) { if (typeof a === 'number') await page.getByRole('textbox', { name: /Reading/ }).fill(String(a)); else await page.getByRole('button', { name: a, exact: true }).click(); await page.getByRole('button', { name: 'Sign this check' }).click(); await page.waitForTimeout(150); } await page.getByRole('heading', { name: 'Every check here is signed.' }).waitFor(); await page.getByText('Connected.').waitFor(); };
+    await zone('tanks', ['No damage']); await zone('engine', [22, 'No damage', 30]);
+    await go('/turnaround/check/gear'); await page.getByRole('button', { name: 'Damage found' }).click(); await page.getByRole('button', { name: 'Stop the vehicle and report' }).click(); await page.getByRole('heading', { name: 'Main tyres did not pass' }).waitFor(); await page.getByText('0 in store').waitFor(); await shot('fly-damage');
+    await page.getByRole('button', { name: 'Part replaced' }).click(); await page.getByText('There is no spare in store.').waitFor(); await page.getByRole('button', { name: 'Accept as it is' }).click(); await page.getByText('Closed problems').waitFor();
+    await zone('gear', [5, 'Passed']);
+    await go('/turnaround/parts'); await page.getByText('Two parts run out within the next six flights').waitFor(); await page.waitForTimeout(800); await shot('fly-parts'); await page.getByRole('button', { name: 'Plan the change' }).first().click(); await page.getByText('One part runs out within the next six flights').waitFor(); await page.getByRole('button', { name: 'Ask for a spare' }).click(); await page.getByRole('button', { name: 'Record that it arrived' }).click(); await page.getByText(/^1 in store, lot TY-/).waitFor();
+    await go('/turnaround/decision'); await page.getByRole('heading', { name: 'Ready for a decision' }).waitFor(); await shot('fly-ready'); await page.getByRole('button', { name: 'Sign as engineer' }).click(); await page.getByText(/Signed by A. Moore at/).waitFor(); await page.getByRole('button', { name: 'Sign as flight lead' }).click(); await page.getByRole('heading', { name: 'Go for flight 66' }).waitFor(); await page.waitForTimeout(2400); await shot('fly-go');
+    await go('/turnaround'); await page.getByRole('heading', { name: 'Go for flight 66' }).waitFor(); await shot('fly-turn-go');
+    await go('/turnaround/check/engine'); await page.getByLabel('What did you find it on?').selectOption('mount-bolts'); await page.getByRole('button', { name: 'Stop the vehicle and report' }).click(); await page.getByRole('heading', { name: 'Engine mount bolts did not pass' }).waitFor(); await page.getByRole('button', { name: 'Accept as it is' }).click(); await page.getByText('Closed problems').waitFor();
+    await go('/turnaround/decision'); await page.getByText('Signatures taken back').waitFor(); await page.getByRole('button', { name: 'Sign as engineer' }).click(); await page.getByText(/Signed by A. Moore at/).waitFor(); await page.getByRole('button', { name: 'Sign as flight lead' }).click(); await page.getByRole('button', { name: 'Record the landing' }).click(); await page.getByText('Kārearea 02 has 22 checks and no problems open before flight 67.').waitFor();
+    await go('/turnaround/parts'); await page.getByRole('button', { name: 'Record the change now' }).click(); await page.getByText('Change the igniter before flight 67').waitFor({ state: 'detached' });
+    await go('/turnaround/decision'); await page.getByRole('button', { name: 'Weather' }).click(); await page.getByRole('heading', { name: 'No-go for flight 67' }).waitFor(); await shot('fly-nogo'); await page.getByRole('button', { name: /Set a new time/ }).click(); await page.getByRole('heading', { name: 'Not ready yet' }).waitFor();
+    await go('/mi/turnaround'); await page.getByRole('heading', { name: 'Kāore anō kia rite' }).waitFor(); await shot('fly-mi'); assert.equal((await fetch(base + '/turnaround/check/nope')).status, 404);
+  },
+  async flyoffline({ page, go, shot, ctx }) {
+    await go('/turnaround/check/engine'); await page.getByText('Connected.').waitFor();
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; const u = location.origin + '/turnaround/check/gear'; for (let i = 0; i < 60 && !(await caches.match(u)); i++) await new Promise(r => setTimeout(r, 200)); if (!(await caches.match(u))) throw new Error('other areas not kept'); });
+    await ctx.setOffline(true); await go('/turnaround/check/gear'); await page.getByRole('heading', { name: /Main tyres: any cuts/ }).waitFor(); await page.getByRole('button', { name: 'No damage' }).click(); await page.getByRole('button', { name: 'Sign this check' }).click(); await page.getByRole('heading', { name: 'Read the brake wear pin' }).waitFor(); await page.getByText('Offline. 1 saved on this device.').waitFor(); await shot('fly-offline');
+    await page.getByRole('textbox', { name: /Reading/ }).fill('1.2'); await page.getByText('Outside the limit').waitFor(); await page.getByRole('button', { name: 'Stop the vehicle and report' }).click(); await page.getByText('Offline. 2 saved on this device.').waitFor(); await page.reload(); await page.getByRole('heading', { name: 'Gear door latches: do all three lock?' }).waitFor();
+    await ctx.setOffline(false); await page.getByText('Connected.').waitFor({ timeout: 25000 }); await page.getByRole('heading', { name: 'Brake wear pin read 1.2 mm' }).waitFor(); await go('/turnaround'); await page.getByText('has 7 checks and 2 problems open').waitFor();
+  },
   async phone({ page, go, shot }) {
     await page.setViewportSize({ width: 360, height: 780 });
-    for (const p of ['/', '/floor', '/lots', '/lots/NB-2291', '/units/0147', '/units/0147/pack', '/problems', '/problems/P-1042', '/bench', '/bench/0147', '/about', '/mi', '/mi/lots/NB-2291']) {
+    for (const p of ['/', '/floor', '/lots', '/lots/NB-2291', '/units/0147', '/units/0147/pack', '/problems', '/problems/P-1042', '/bench', '/bench/0147', '/about', '/mi', '/mi/lots/NB-2291', '/turnaround', '/turnaround/check/gear', '/turnaround/check/avionics', '/turnaround/parts', '/turnaround/decision', '/mi/turnaround']) {
       await go(p); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 360, `${p} is ${w}px wide`);
-      if (['/', '/floor', '/lots/NB-2291', '/units/0147', '/bench/0147'].includes(p)) { await page.waitForTimeout(700); await shot('phone' + (p.replace(/\W/g, '-')), true); }
+      if (['/', '/mi', '/floor', '/lots/NB-2291', '/units/0147', '/bench/0147', '/turnaround', '/turnaround/check/gear', '/turnaround/parts', '/turnaround/decision'].includes(p)) { await page.waitForTimeout(700); await shot('phone' + (p.replace(/\W/g, '-')), true); }
     }
   },
   async home({ page, go, shot }) {
+    await go('/'); const tip = page.locator('#f0'); assert.equal(await tip.isVisible(), false); await page.getByRole('button', { name: 'Why it matters' }).first().hover(); await tip.waitFor(); await shot('home-tip'); await page.mouse.move(700, 100); await tip.waitFor({ state: 'hidden' }); await page.getByRole('button', { name: 'Purpose and scope' }).first().focus(); await page.locator('#i0').waitFor();
+    await page.getByRole('heading', { name: 'Radio link', exact: true }).waitFor(); await page.getByText('In this demo that is problem F-12').waitFor(); await page.locator('.sense .pk').nth(3).hover(); await page.getByRole('heading', { name: 'Tank pressure', exact: true }).waitFor();
+    await page.getByRole('slider').fill('0'); await page.getByRole('button', { name: 'Play flight' }).click(); await page.waitForTimeout(900); assert.ok(Number(await page.getByRole('slider').inputValue()) > 5); await page.getByRole('button', { name: 'Pause' }).click(); await page.waitForTimeout(500); await shot('home-full', true);
     for (const p of ['/', '/mi', '/about']) { await go(p); await page.waitForTimeout(2800); await shot('home' + p.replace(/\W/g, '-')); }
   },
 };
@@ -68,7 +98,7 @@ const results = await Promise.all(names.map(async (name, i) => {
   try {
     for (let k = 0; ; k++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch {} if (k > 100) throw new Error('server did not start'); await new Promise(r => setTimeout(r, 250)); }
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(); page.setDefaultTimeout(12000);
-    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|status of (404|400|409)/.test(m.text())) errors.push(m.text()); });
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|status of (404|400|409)/.test(m.text())) errors.push(m.text()); });
     const api = { page, ctx, base, go: p => page.goto(base + p, { waitUntil: 'load' }), shot: (n, full = false) => page.screenshot({ path: `${shots}/${n}.png`, fullPage: full }) };
     try { await suites[name](api); } catch (e) { await page.screenshot({ path: `${shots}/FAIL-${name}.png` }).catch(() => {}); throw new Error(`${e.message.split('\n').slice(0, 4).join(' ')} at ${page.url()} ${e.stack.match(/e2e\.mjs:\d+/)?.[0] ?? ''}`); }
     assert.deepEqual(errors, []); return `ok   ${name} ${Date.now() - t0} ms`;

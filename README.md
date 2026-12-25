@@ -12,6 +12,10 @@ An independent portfolio project made for a business systems role. Not affiliate
 4. **Problems** (`/problems`): an out-of-limit reading or a failed test stops the unit until an engineer decides.
 5. **Data pack** (`/units/0147/pack`): the customer record, with whatever is missing named. Print it or download JSON.
 
+6. **Ready to fly** (`/turnaround`): the time between a landing and the next flight. Sign checks by area (offline too), let an engineer close problems, plan part changes, then have an engineer and a flight lead sign the Go. Record the landing and the next turnaround starts.
+
+The home page (`/`) is written for the leaders of Dawn Aerospace: sourced facts, three working ideas and a **simulated** sensor replay. Fill in `lib/me.ts` to add a section about yourself.
+
 English is at `/`, te reo Māori at `/mi`. **The Māori text is a draft and needs a fluent speaker's review.**
 
 ## Run it
@@ -52,14 +56,14 @@ Do not skip step 2. Without a database, each Vercel server keeps its own memory,
 | Monitoring | `/api/metrics`, JSON logs | Prometheus, Grafana, Loki |
 | Infrastructure | Docker Compose, Terraform, Ansible | The app runs on Vercel, monitoring on one small host |
 
-Rules the server enforces, whatever the screen shows: steps go in order, the second signature needs a different person, only engineers close problems, and audit rows cannot be changed or deleted.
+Rules the server enforces, whatever the screen shows: steps go in order, the second signature needs a different person, only engineers close problems, and audit rows cannot be changed or deleted. For flights: no Go with an open check, an open problem or a part past its limit; the engineer and the flight lead are different people; a report of damage is always accepted and takes the Go back.
 
 ## Tests
 
 ```
 npm test             # rules and database
 npm run build
-npm run e2e          # real Chrome: floor, record, offline, phone, home
+npm run e2e          # real Chrome: floor, record, offline, fly, flyoffline, phone, home
 npm run lighthouse   # SITE=https://... checks a live site
 ```
 
@@ -67,6 +71,10 @@ npm run lighthouse   # SITE=https://... checks a live site
 
 - There is no sign-in. You pick who is signing. A real deployment would use the company identity provider.
 - Anyone who can open the site can change or restore the sample data.
+- Sensors are simulated in `lib/signals.ts`. Nothing is connected to a device, and the sample problem F-12 is seeded, not detected.
+- Refuelling is on the plan but is not recorded or checked. One vehicle only. No photos of damage, because anyone could upload to a public demo.
+- The sample flight's clock starts at the first change, so it does not look out of date. After that it runs in real time.
+- This is not flight safety software.
 - Report drafts are templates, not a language model. `lib/drafts.ts` is the place to add one.
 - On Vercel, the write counters in `/api/metrics` count per server. The figures read from the database are exact.
 

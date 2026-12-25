@@ -1,5 +1,6 @@
 import { SCHEMA, TABLES } from './schema.ts';
 import { seed } from './seed.ts';
+import { seedFlight } from './seed-flight.ts';
 
 export type Q = <T = any>(sql: string, params?: unknown[]) => Promise<T[]>;
 type Db = { q: Q; tx: <T>(fn: (q: Q) => Promise<T>) => Promise<T>; exec: (sql: string) => Promise<unknown>; embedded: boolean };
@@ -33,6 +34,8 @@ async function connect(): Promise<Db> {
     await q('select pg_advisory_xact_lock(771204)');
     const [{ n }] = await q<{ n: number }>('select count(*)::int n from people');
     if (!n) await seed(q);
+    const [{ f }] = await q<{ f: number }>('select count(*)::int f from turnarounds');
+    if (!f) await seedFlight(q); // also fills a database made before flights existed
   });
   return db;
 }
@@ -48,6 +51,8 @@ export async function reset() {
     await t('select pg_advisory_xact_lock(771204)');
     await t(`truncate ${TABLES} restart identity cascade`);
     await t('alter sequence problem_no restart with 1043');
+    await t('alter sequence snag_no restart with 13');
     await seed(t);
+    await seedFlight(t);
   });
 }

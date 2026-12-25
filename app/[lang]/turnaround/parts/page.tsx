@@ -1,0 +1,15 @@
+import { Act } from '@/components/act'; import { turnaround } from '@/lib/fly'; import { partName } from '@/lib/fly-view'; import { date, fill, words } from '@/lib/i18n'; import { meta, setup } from '@/lib/page'; import { lastFlight, lifeAhead } from '@/lib/rules'; import { people } from '@/lib/store';
+export const dynamic = 'force-dynamic';
+type P = { params: Promise<{ lang: string }> };
+export async function generateMetadata({ params }: P) { const { lang, t } = await setup(params); return meta(lang, '/turnaround/parts', t.fly.tabs[2], lang === 'en' ? 'Which parts reach their flight limit, before which flight, and whether a spare is in store.' : t.fly.tabs[2]); }
+const tint = (r: number) => (r >= 0.99 ? 'l4' : r >= 0.85 ? 'l3' : r >= 0.7 ? 'l2' : 'l1');
+export default async function Parts({ params }: P) {
+  const { lang, t: all } = await setup(params), t = all.fly.life, f = await turnaround(), staff = await people(), flights = Array.from({ length: 6 }, (_, i) => f.flight + i);
+  const rows = f.parts.map(p => ({ p, cells: lifeAhead(p, f.flight), last: lastFlight(p, f.flight), must: p.used + 1 > p.lim })), due = rows.filter(r => r.last < f.flight + 5 || r.p.plan_after !== null), out = rows.filter(r => r.cells.some(c => c.state === 'first')).length;
+  return <div className="app"><div className="top"><div><h1>{out === 0 ? t.none : out === 1 ? t.one : fill(t.many, { n: words(lang, out) })}</h1><p className="soft">{t.sub}</p></div></div>
+    <div className="scroll" tabIndex={0} role="region" aria-label={all.fly.tabs[2]}><table className="life6"><thead><tr><th scope="col">{t.part}</th>{flights.map(n => <th scope="col" key={n}>{fill(t.flight, { f: n })}</th>)}</tr></thead>
+      <tbody>{rows.map(({ p, cells }) => <tr key={p.id}><th scope="row">{partName(lang, p)}<span>{fill(t.limit, { n: p.lim })}</span></th>{cells.map((c, i) => <td key={c.flight} style={{ '--i': i } as any} className={c.state === 'ok' || c.state === 'new' ? tint(c.used / p.lim) : 'past'}>{c.state === 'first' ? t.first : c.state === 'over' ? t.over : fill(c.state === 'new' ? t.fresh : t.of, { a: c.used, b: p.lim })}</td>)}</tr>)}</tbody></table></div>
+    <div className="due">{due.map(({ p, last, must }) => { const n = partName(lang, p), low = lang === 'en' ? n.toLowerCase() : n; return <section key={p.id}><h2>{fill(must ? t.must : t.change, { p: low, f: must ? f.flight : last })}</h2>
+      <p>{p.spares ? fill(t.stock, { n: p.spares, l: p.spare_lot, m: p.change_minutes }) : fill(t.noStock, { f: last + 1 })} {p.ordered && fill(t.ordered, { d: date(lang, p.ordered) })} {p.plan_after !== null && fill(t.planned, { f: p.plan_after })}</p>
+      {!(p.spares && !must && p.plan_after !== null) && <Act url={`/api/parts/${p.id}`} people={staff} t={{ sign: all.sign, err: all.err }} actions={[p.spares ? (must ? { label: t.do, note: t.redo, body: { action: 'change' } } : { label: t.plan, body: { action: 'plan' } }) : p.ordered ? { label: t.receive, body: { action: 'receive' } } : { label: t.order, body: { action: 'order' }, quiet: true }]} />}</section>; })}</div></div>;
+}

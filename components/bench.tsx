@@ -6,14 +6,11 @@ import { fill, type Dict, type Lang } from '@/lib/i18n';
 import { inLimits, openSignatures, type Step } from '@/lib/rules';
 import type { Person, ReadingIn } from '@/lib/store';
 import { errText, post, Who } from './act';
+import { alone, keep } from './device';
 // error: the server refused it. at: the server took it at that time, by the server's clock.
 type Saved = ReadingIn & { error?: string; at?: number; pass?: boolean; problem?: string };
 type Sig = { step: number; part: 'first' | 'second'; value: number | null; signer: string };
 const db = () => openDB('firstlight', 1, { upgrade: d => { d.createObjectStore('readings', { keyPath: 'id' }); } });
-// Only one sync at a time, across tabs where the browser supports it.
-const alone = async (fn: () => Promise<void>) => { if (navigator.locks) await navigator.locks.request('firstlight-sync', fn); else await fn(); };
-
-const keep = () => navigator.serviceWorker?.ready.then(r => r.active?.postMessage({ keep: [location.href, ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.includes('/_next/static/'))] }));
 
 export function Bench({ lang, t: { bench: t, sign, err }, serial, family, shipped, problem, steps, people, signed, rendered }: { lang: Lang; t: Pick<Dict, 'bench' | 'sign' | 'err'>; serial: string; family: string; shipped: boolean; problem: string | null; steps: Step[]; people: Person[]; signed: Sig[]; rendered: number }) {
   const router = useRouter(), [queue, setQueue] = useState<Saved[] | null>(null), [online, setOnline] = useState(true), fresh = useRef(rendered); fresh.current = rendered;
@@ -43,7 +40,7 @@ export function Bench({ lang, t: { bench: t, sign, err }, serial, family, shippe
     setOnline(navigator.onLine); load().then(sync);
     const up = () => { setOnline(true); sync(); }, down = () => setOnline(false), retry = setInterval(() => { if (navigator.onLine) sync(); }, 20_000);
     addEventListener('online', up); addEventListener('offline', down);
-    navigator.serviceWorker?.register('/sw.js').then(keep).catch(() => {});
+    navigator.serviceWorker?.register('/sw.js').then(() => keep()).catch(() => {});
     return () => { removeEventListener('online', up); removeEventListener('offline', down); clearInterval(retry); };
   }, [load, sync]);
 
