@@ -76,9 +76,20 @@ const suites = {
     await page.getByRole('textbox', { name: /Reading/ }).fill('1.2'); await page.getByText('Outside the limit').waitFor(); await page.getByRole('button', { name: 'Stop the vehicle and report' }).click(); await page.getByText('Offline. 2 saved on this device.').waitFor(); await page.reload(); await page.getByRole('heading', { name: 'Gear door latches: do all three lock?' }).waitFor();
     await ctx.setOffline(false); await page.getByText('Connected.').waitFor({ timeout: 25000 }); await page.getByRole('heading', { name: 'Brake wear pin read 1.2 mm' }).waitFor(); await go('/turnaround'); await page.getByText('has 7 checks and 2 problems open').waitFor();
   },
+  async look({ page, go, shot, ctx }) {
+    const theme = () => page.locator('html').getAttribute('data-theme'), bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await go('/floor'); assert.equal(await theme(), 'light'); assert.equal(await bg(), 'rgb(255, 255, 255)');
+    await page.getByRole('button', { name: 'Switch between light and dark' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark'); assert.equal(await bg(), 'rgb(11, 20, 29)');
+    for (const p of ['/', '/floor', '/lots', '/lots/NB-2291', '/units/0147', '/units/0131/pack', '/problems', '/problems/P-1041', '/bench', '/bench/0147', '/turnaround', '/turnaround/check/gear', '/turnaround/parts', '/turnaround/decision', '/about', '/login', '/mi']) { await go(p); assert.equal(await theme(), 'dark', p); await page.waitForTimeout(1200); await shot('dark' + p.replace(/\W/g, '-'), true); }
+    await go('/floor'); await page.getByRole('button', { name: 'Account: A. Moore' }).click(); await page.locator('.menu').getByText('a.moore@firstlight.example').waitFor(); await shot('account'); await page.keyboard.press('Escape'); await page.locator('.menu').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Account: A. Moore' }).click(); await page.getByRole('button', { name: 'Log out' }).click(); await page.waitForURL(/\/login$/); await page.getByText('You are logged out.').waitFor(); await page.getByRole('banner').getByRole('link', { name: 'Log in' }).waitFor();
+    await page.getByText('H. Brandt').click(); assert.equal(await page.getByLabel('Email').inputValue(), 'h.brandt@firstlight.example'); await page.getByRole('main').getByRole('button', { name: 'Log in' }).click(); await page.waitForURL(/\/turnaround$/); await page.getByRole('button', { name: 'Account: H. Brandt' }).waitFor(); await page.reload(); await page.getByRole('button', { name: 'Account: H. Brandt' }).waitFor();
+    await page.getByRole('button', { name: 'Switch between light and dark' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'light'); await go('/login'); await shot('login');
+    const other = await (await ctx.browser().newContext({ colorScheme: 'dark' })).newPage(); await other.goto(page.url()); assert.equal(await other.locator('html').getAttribute('data-theme'), 'dark'); await other.close();
+  },
   async phone({ page, go, shot }) {
     await page.setViewportSize({ width: 360, height: 780 });
-    for (const p of ['/', '/floor', '/lots', '/lots/NB-2291', '/units/0147', '/units/0147/pack', '/problems', '/problems/P-1042', '/bench', '/bench/0147', '/about', '/mi', '/mi/lots/NB-2291', '/turnaround', '/turnaround/check/gear', '/turnaround/check/avionics', '/turnaround/parts', '/turnaround/decision', '/mi/turnaround']) {
+    for (const p of ['/', '/floor', '/lots', '/lots/NB-2291', '/units/0147', '/units/0147/pack', '/problems', '/problems/P-1042', '/bench', '/bench/0147', '/about', '/mi', '/mi/lots/NB-2291', '/turnaround', '/turnaround/check/gear', '/turnaround/check/avionics', '/turnaround/parts', '/turnaround/decision', '/mi/turnaround', '/login', '/mi/login']) {
       await go(p); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 360, `${p} is ${w}px wide`);
       if (['/', '/mi', '/floor', '/lots/NB-2291', '/units/0147', '/bench/0147', '/turnaround', '/turnaround/check/gear', '/turnaround/parts', '/turnaround/decision'].includes(p)) { await page.waitForTimeout(700); await shot('phone' + (p.replace(/\W/g, '-')), true); }
     }
@@ -92,7 +103,9 @@ const suites = {
 };
 const only = process.argv.slice(2), names = Object.keys(suites).filter(n => !only.length || only.includes(n));
 const browser = await chromium.launch({ channel: 'chrome' });
-const results = await Promise.all(names.map(async (name, i) => {
+// GitHub's runners are small, so fewer suites run at once there.
+const slots = Array.from({ length: process.env.CI ? 2 : names.length }, () => Promise.resolve());
+const results = await Promise.all(names.map((name, i) => (slots[i % slots.length] = slots[i % slots.length].then(async () => {
   const port = 4310 + i, base = `http://localhost:${port}`, errors = [], t0 = Date.now();
   const srv = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, DATABASE_URL: '' }, stdio: 'ignore' });
   try {
@@ -103,5 +116,5 @@ const results = await Promise.all(names.map(async (name, i) => {
     try { await suites[name](api); } catch (e) { await page.screenshot({ path: `${shots}/FAIL-${name}.png` }).catch(() => {}); throw new Error(`${e.message.split('\n').slice(0, 4).join(' ')} at ${page.url()} ${e.stack.match(/e2e\.mjs:\d+/)?.[0] ?? ''}`); }
     assert.deepEqual(errors, []); return `ok   ${name} ${Date.now() - t0} ms`;
   } catch (e) { return `FAIL ${name}: ${e.message}`; } finally { srv.kill(); }
-}));
+}))));
 await browser.close(); console.log(results.join('\n')); process.exit(results.some(r => r.startsWith('FAIL')) ? 1 : 0);

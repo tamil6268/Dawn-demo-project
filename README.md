@@ -75,6 +75,7 @@ npm run lighthouse   # SITE=https://... checks a live site
 - Refuelling is on the plan but is not recorded or checked. One vehicle only. No photos of damage, because anyone could upload to a public demo.
 - The sample flight's clock starts at the first change, so it does not look out of date. After that it runs in real time.
 - This is not flight safety software.
+- The login, profile and log out are a sample of the interface. They change what the header shows on this device and protect nothing. No password is asked for or stored.
 - Report drafts are templates, not a language model. `lib/drafts.ts` is the place to add one.
 - On Vercel, the write counters in `/api/metrics` count per server. The figures read from the database are exact.
 

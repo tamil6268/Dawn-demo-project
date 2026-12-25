@@ -1,6 +1,7 @@
 export type Lang = 'en' | 'mi';
 const en = {
   draftNote: '',
+  auth: { theme: 'Switch between light and dark', login: 'Log in', logout: 'Log out', change: 'Change account', menu: 'Account: {n}', sample: 'Sample account', title: 'Log in to Firstlight', out: 'You are logged out.', pick: 'Choose a sample account', email: 'Email', pass: 'Password', note: 'This login is a sample. No real account or password is used, and every page stays open without it.', role: { engineer: 'Engineer', technician: 'Technician', lead: 'Flight lead' } as Record<string, string> },
   nav: { floor: 'Build floor', lots: 'Lots', problems: 'Problems', bench: 'Bench', about: 'About', find: 'Serial or lot', menu: 'Main', skip: 'Skip to content' },
   stages: ['Kit', 'Weld', 'Assemble', 'Leak test', 'Hot fire', 'Ship', 'Shipped', 'In orbit'],
   pos: { thruster: 'Thruster', oxidiser: 'Oxidiser tank', fuel: 'Fuel tank', valve: 'Feed valve', heater: 'Heater set', controller: 'Controller', seal: 'Seat seals' } as Record<string, string>,
@@ -49,6 +50,7 @@ export type Dict = typeof en;
 const mi: Dict = {
   ...en,
   draftNote: 'He tauira tēnei whakamāoritanga, kāore anō kia arotakehia e te tangata matatau. (Draft translation, not yet reviewed by a fluent speaker.)',
+  auth: { ...en.auth, theme: 'Huri ki te mārama, ki te pōuri rānei', login: 'Takiuru', logout: 'Takiputa', change: 'Panonihia te pūkete', menu: 'Pūkete: {n}', sample: 'Pūkete tauira', title: 'Takiuru ki Firstlight', out: 'Kua takiputa koe.', pick: 'Kōwhiria he pūkete tauira', email: 'Īmēra', pass: 'Kupuhipa', note: 'He tauira tēnei takiuru. Kāore he pūkete, he kupuhipa tūturu rānei e whakamahia ana.' },
   nav: { floor: 'Papa hanga', lots: 'Ngā rōpū', problems: 'Ngā raru', bench: 'Tēpu mahi', about: 'Mō tēnei', find: 'Rapua he tau', menu: 'Matua', skip: 'Peke ki te ihirangi' },
   stages: ['Kete', 'Hono', 'Whakahiato', 'Turuturu', 'Ahi', 'Tuku', 'Kua tukuna', 'Kei te āmiorangi'],
   pos: { thruster: 'Pana', oxidiser: 'Kura hāora', fuel: 'Kura kora', valve: 'Parāwae whāngai', heater: 'Whakamahana', controller: 'Pūmana', seal: 'Ngā hīri' },

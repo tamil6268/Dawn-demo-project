@@ -11,11 +11,11 @@ const SHAPE: Record<string, { d?: string[]; c?: [number, number, number][]; x: n
   gear: { c: [[268, 215, 13], [590, 128, 19], [590, 302, 19]], x: 660, y: 350 },
 };
 export function PlaneArt({ states, on, pick, hover, labels }: { hover?: (z: string) => void; states: Record<string, string>; on?: string; pick?: (z: string) => void; labels?: Record<string, string> }) {
-  // Labels that sit on a dark area turn white. The gear label sits on the wing.
-  const under: Record<string, string> = { wings: 'wings', gear: 'wings', tanks: 'tanks', engine: 'engine' }, light = (z: string) => ['done', 'dark'].includes(states[under[z]]);
+  // Labels turn white on a dark area and stay dark on a pale one, in both themes. The gear label sits on the wing.
+  const under: Record<string, string> = { wings: 'wings', gear: 'wings', tanks: 'tanks', engine: 'engine' }, tone = (z: string) => ({ done: 'w', part: 'k', here: 'k' } as Record<string, string>)[states[under[z]]] ?? '';
   return <svg className="plane" viewBox="20 14 890 402" aria-hidden="true">{Object.entries(SHAPE).map(([z, s]) => <g key={z} className={`${pick ? 'pk' : ''} ${on === z ? 'sel' : ''}`} onClick={pick && (() => pick(z))} onPointerEnter={hover && (e => { if (e.pointerType === 'mouse') hover(z); })}>
     {s.d?.map(d => <path key={d} className={`z ${states[z]}`} d={d} />)}{s.c?.map(([x, y, r]) => <circle key={y} className={`z ${states[z]}`} cx={x} cy={y} r={r} />)}
-    {labels && <text x={s.x} y={s.y} textAnchor="middle" className={light(z) ? 'w' : ''}>{labels[z]}</text>}</g>)}</svg>;
+    {labels && <text x={s.x} y={s.y} textAnchor="middle" className={tone(z)}>{labels[z]}</text>}</g>)}</svg>;
 }
 export function Plane({ zones, first, pre, t }: { zones: ZoneInfo[]; first: string; pre: string; t: Pick<Dict['fly'], 'signed' | 'done' | 'openW' | 'problem' | 'start' | 'carry' | 'see' | 'key'> }) {
   const [on, set] = useState(first), z = zones.find(x => x.id === on)!;
