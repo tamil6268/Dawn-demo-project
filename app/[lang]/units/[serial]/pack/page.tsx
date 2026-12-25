@@ -1,0 +1,15 @@
+import { notFound } from 'next/navigation'; import { Print } from '@/components/print'; import { record } from '@/lib/store'; import { date, fill } from '@/lib/i18n'; import { meta, setup } from '@/lib/page';
+export const dynamic = 'force-dynamic';
+type P = { params: Promise<{ lang: string; serial: string }> };
+export async function generateMetadata({ params }: P) { const { lang, t } = await setup(params), { serial } = await params; return meta(lang, `/units/${serial}/pack`, `${t.pack.title} ${serial}`, lang === 'en' ? `Acceptance data pack for unit ${serial}: parts, signed steps, tests and decisions.` : `${t.pack.title}, ${serial}.`); }
+export default async function Pack({ params }: P) {
+  const { lang, t } = await setup(params), { serial } = await params, r = await record(serial); if (!r) notFound();
+  const c = t.pack.cols, full = r.pack.have === r.pack.total, sig = (n: number, p: string) => r.signed.find(s => s.step === n && s.part === p);
+  const gone = <strong className="gone">{t.pack.missing}</strong>;
+  return <div className="app pack"><div className="top"><div><h1>{t.pack.title}, {r.unit.family} / {serial}</h1><p className="soft">{full ? t.pack.complete : fill(t.rec.packV, { a: r.pack.have, b: r.pack.total })}. {t.sample}</p></div><div className="btns noprint"><Print label={t.pack.print} /><a className="btn q" href={`/api/units/${serial}/pack`} download>{t.pack.json}</a></div></div>
+    <div className="meter" role="img" aria-label={fill(t.rec.packV, { a: r.pack.have, b: r.pack.total })}><i style={{ width: `${(r.pack.have / r.pack.total) * 100}%` }} /></div>
+    <h2>{t.pack.steps}</h2><table className="stack"><thead><tr>{c.map(x => <th key={x}>{x}</th>)}</tr></thead><tbody>{r.steps.map(s => { const a = sig(s.n, 'first'), b = sig(s.n, 'second'); return <tr key={s.n}><td data-l={c[0]}>{s.n}. {lang === 'mi' ? s.title_mi : s.title_en}</td><td data-l={c[1]}>{a && s.measure ? `${a.value} ${s.measure}` : ''}</td><td data-l={c[2]}>{s.measure ? `${s.lo} – ${s.hi}` : ''}</td><td data-l={c[3]}>{a ? `${a.signer}, ${date(lang, a.at)}` : gone}</td><td data-l={c[4]}>{s.second ? (b ? `${b.signer}, ${date(lang, b.at)}` : gone) : ''}</td></tr>; })}</tbody></table>
+    <h2>{t.pack.tests}</h2><table><tbody>{(['leak', 'hotfire'] as const).map(k => { const x = r.tests.find(y => y.kind === k); return <tr key={k}><td>{t.stages[k === 'leak' ? 3 : 4]}</td><td>{x ? `${x.result.toFixed(2)} ${k === 'leak' ? 'bar' : 'N'}` : ''}</td><td>{x ? `${x.pass ? t.pack.pass : t.pack.fail}, ${date(lang, x.at)}` : gone}</td></tr>; })}</tbody></table>
+    <h2>{t.pack.parts}</h2><table><tbody>{r.design.map(d => { const i = r.items.find(x => x.position === d.position && !x.parent_id); return <tr key={d.position}><td>{t.pos[d.position]}</td><td>{i ? `${i.part} rev ${i.rev}, ${i.lot}` : gone}</td><td>{i?.deviation ?? i?.signer}</td></tr>; })}</tbody></table>
+    {r.issues.length > 0 && <><h2>{t.pack.problems}</h2><table><tbody>{r.issues.map(p => <tr key={p.id}><td>{p.id}</td><td>{fill(t.prob.kinds[p.kind], { ...p.data, lot: p.lot })}</td><td>{p.decision ? `${t.prob[p.decision]}, ${p.signer}` : t.prob.open}</td></tr>)}</tbody></table></>}</div>;
+}

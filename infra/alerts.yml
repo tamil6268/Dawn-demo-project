@@ -1,0 +1,15 @@
+groups:
+  - name: firstlight
+    rules:
+      - alert: AppDown
+        expr: up{job="firstlight"} == 0
+        for: 2m
+        annotations: { summary: "Firstlight is not answering" }
+      - alert: ProblemWaiting
+        expr: firstlight_problem_oldest_seconds > 2 * 86400
+        for: 5m
+        annotations: { summary: "A stopped unit has waited more than two days for an engineer" }
+      - alert: WritesFailing
+        expr: sum(rate(firstlight_writes_total{status=~"5.."}[5m])) > 0
+        for: 5m
+        annotations: { summary: "Some readings or signatures are not saving" }

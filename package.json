@@ -1,0 +1,40 @@
+{
+  "name": "dawn-business-systems-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Firstlight: traceability for small-batch propulsion hardware. Independent portfolio project.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-force-exit --experimental-strip-types --test-reporter=spec \"tests/*.test.ts\"",
+    "e2e": "node tests/e2e.mjs",
+    "lighthouse": "node tests/lighthouse.mjs",
+    "db:reset": "node --experimental-strip-types scripts/reset.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "idb": "^8.0.4",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "chrome-launcher": "^1.2.3",
+    "lighthouse": "^13.9.1",
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9"
+  }
+}

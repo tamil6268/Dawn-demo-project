@@ -1,0 +1,1 @@
+export default function manifest() { return { name: 'Firstlight', short_name: 'Firstlight', start_url: '/bench', display: 'standalone' as const, background_color: '#ffffff', theme_color: '#143a68', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }] }; }

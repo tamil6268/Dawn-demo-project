@@ -1,0 +1,41 @@
+# ansible-playbook -i "HOST," -u ubuntu infra/ansible/monitoring.yml -e site=your-app.vercel.app -e grafana_password=...
+- name: Monitoring host for Firstlight
+  hosts: all
+  become: true
+  vars: { dir: /opt/firstlight }
+  tasks:
+    - name: Check the required values
+      ansible.builtin.assert: { that: [site is defined, grafana_password is defined], quiet: true }
+    - name: Install Docker
+      ansible.builtin.apt: { name: [docker.io, docker-compose-v2], update_cache: true, cache_valid_time: 3600 }
+    - name: Make the folders
+      ansible.builtin.file: { path: "{{ dir }}/infra", state: directory, mode: "0755" }
+    - name: Copy the compose file
+      ansible.builtin.copy: { src: ../../docker-compose.yml, dest: "{{ dir }}/", mode: "0644" }
+    - name: Copy the monitoring configuration
+      ansible.builtin.copy: { src: "../{{ item }}", dest: "{{ dir }}/infra/", mode: "0644", directory_mode: "0755" }
+      loop: [alerts.yml, config.alloy, grafana]
+    - name: Point Prometheus at the public site
+      ansible.builtin.copy:
+        dest: "{{ dir }}/infra/prometheus.yml"
+        mode: "0644"
+        content: |
+          global: { scrape_interval: 60s, evaluation_interval: 60s }
+          rule_files: [/etc/prometheus/alerts.yml]
+          scrape_configs:
+            - job_name: firstlight
+              scheme: https
+              metrics_path: /api/metrics
+              static_configs: [{ targets: ["{{ site }}"] }]
+      register: prom
+    - name: Save the Grafana password
+      ansible.builtin.copy: { dest: "{{ dir }}/.env", mode: "0600", content: "GRAFANA_PASSWORD={{ grafana_password }}\n" }
+      no_log: true
+    - name: Start the monitoring services
+      ansible.builtin.command: { cmd: docker compose up -d prometheus loki alloy grafana, chdir: "{{ dir }}" }
+      register: up
+      changed_when: "'Started' in up.stderr or 'Created' in up.stderr"
+    - name: Reload Prometheus after a change
+      ansible.builtin.command: { cmd: docker compose restart prometheus, chdir: "{{ dir }}" }
+      when: prom.changed
+      changed_when: true
