@@ -81,3 +81,6 @@ npm run lighthouse   # SITE=https://... checks a live site
 ## Photos
 
 All from NASA: [South Island](https://images.nasa.gov/details/iss072e424419), [engine test](https://images.nasa.gov/details/09-27-2023-HF-12%20_062) (cropped), [orbital sunrise](https://images.nasa.gov/details/iss065e013242). NASA does not endorse this project.
+=======
+# Dawn-demo-project
+Working principle of the whole structure and system design.
