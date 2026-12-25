@@ -1,5 +1,5 @@
 name: CI
-on: { push: { branches: [main] }, pull_request: {} }
+on: { push: { branches: [main, master] }, pull_request: {} }
 permissions: { contents: read }
 jobs:
   unit:
@@ -16,8 +16,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - name: Same tests on real Postgres
-        run: npm test
+      - name: Same tests on real Postgres, one file at a time because they share it
+        run: npm run test:pg
         env: { DATABASE_URL: "postgres://postgres:test@localhost:5432/postgres" }
   browser:
     runs-on: ubuntu-latest

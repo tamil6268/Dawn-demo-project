@@ -13,6 +13,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-force-exit --experimental-strip-types --test-reporter=spec \"tests/*.test.ts\"",
+    "test:pg": "node --test --test-concurrency=1 --test-force-exit --experimental-strip-types --test-reporter=spec \"tests/*.test.ts\"",
     "e2e": "node tests/e2e.mjs",
     "lighthouse": "node tests/lighthouse.mjs",
     "db:reset": "node --experimental-strip-types scripts/reset.ts"
