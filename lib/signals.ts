@@ -1,5 +1,5 @@
 // A made-up flight, the same on every visit. None of these numbers come from a real vehicle.
-import type { Zone } from './rules';
+import type { Zone } from './rules.ts';
 export const FLIGHT_SECONDS = 300;
 const wob = (t: number, a: number) => Math.sin(t * 0.9) * a + Math.sin(t * 2.3) * a * 0.5, burn = (t: number) => (t < 3 ? t / 3 : t < 88 ? 1 : t < 92 ? (92 - t) / 4 : 0);
 export type Signal = { name: string; unit: string; max: number; at: (t: number) => number; bad: (v: number) => boolean; purpose: string; scope: string; feeds: string; event?: { from: number; to: number; text: string } };

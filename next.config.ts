@@ -10,5 +10,5 @@ export default {
   serverExternalPackages: ['@electric-sql/pglite'],
   outputFileTracingIncludes: { '/**': ['./node_modules/@electric-sql/pglite/dist/*.{wasm,data}'] },
   images: { formats: ['image/avif', 'image/webp'], qualities: [60, 75] },
-  headers: async () => [{ source: '/(.*)', headers }, { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }],
+  headers: async () => [{ source: '/(.*)', headers }, { source: '/(earth|land|model)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }] }, { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }],
 } satisfies NextConfig;

@@ -18,6 +18,10 @@ The home page (`/`) is written for the leaders of Dawn Aerospace: sourced facts,
 
 English is at `/`, te reo Māori at `/mi`. **The Māori text is a draft and needs a fluent speaker's review.**
 
+The **Control room** adds a live Earth with simulated orbits, charts counted from the records, and a 3D unit whose parts link to their lots. Earth images: NASA Blue Marble and Black Marble.
+
+The **Ready to fly** page replays the last flight on a 3D spaceplane over a real Landsat picture (NASA and USGS). The vehicle, track and readings are simulated.
+
 ## Run it
 
 Needs Node 22.

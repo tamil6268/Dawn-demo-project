@@ -15,7 +15,7 @@ export default async function Layout({ children, params }: { children: ReactNode
   const { lang, t, to } = await setup(params);
   return <html lang={lang === 'en' ? 'en-NZ' : 'mi'} className={archivo.variable} data-scroll-behavior="smooth" suppressHydrationWarning><body>
     <script dangerouslySetInnerHTML={{ __html: THEME }} />
-    <a className="skip" href="#main">{t.nav.skip}</a><Nav lang={lang} t={t.nav} fly={t.fly.nav} auth={t.auth} />
+    <a className="skip" href="#main">{t.nav.skip}</a><Nav lang={lang} t={t.nav} fly={t.fly.nav} ctl={t.ctl.nav} auth={t.auth} />
     <main id="main">{children}</main>
     <footer>{t.draftNote && <p>{t.draftNote}</p>}<p>{t.home.legal} <a href={to('/about')}>{t.nav.about}</a></p></footer>
     {/* The counting script only exists on Vercel, so it stays off everywhere else. */}

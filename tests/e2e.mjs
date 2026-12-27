@@ -18,6 +18,26 @@ const suites = {
     await page.getByText('Leak test passed').first().waitFor(); await page.getByRole('button', { name: 'Move to hot fire' }).click(); await page.getByText('Leak test passed').first().waitFor(); await page.getByText('A passing hot fire.').waitFor();
     await go('/floor'); await page.getByText('Nothing is stopped').or(page.getByText('One of nine units is stopped')).waitFor();
   },
+  async control({ page, go, shot, base }) {
+    await go('/control'); await page.getByRole('heading', { name: 'Two of five units in orbit carry suspect parts' }).waitFor(); await page.waitForTimeout(2500); await shot('control');
+    const lat = () => page.locator('.or .full dd').first().innerText(); const a = await lat(); assert.match(a, /°/); await page.waitForTimeout(1500); assert.notEqual(await lat(), a, 'the unit moves');
+    await page.getByRole('button', { name: /Kea 7 \/ 0118/ }).click(); await page.locator('.or h2', { hasText: '0118' }).waitFor(); await page.getByRole('button', { name: 'Map', exact: true }).click(); await page.waitForTimeout(400); await shot('control-map');
+    await page.getByText('See the numbers').click(); assert.ok(await page.locator('.ob tbody tr').count() > 10); await page.locator('.gr i:not(.past)').nth(3).hover(); await page.locator('.hov').waitFor();
+    await page.getByRole('link', { name: 'Ready to fly' }).click(); await page.locator('.jet .cv canvas').waitFor(); await page.goBack(); await page.locator('.or h2').waitFor(); // leaving the globe must not throw
+    await go('/control/analytics'); await page.getByRole('heading', { name: '15 of 16 unit tests passed' }).waitFor(); assert.equal(await page.locator('.bars:not(.dots) .bad').count(), 1); await page.locator('.sb i').first().hover(); await page.locator('.hov').waitFor(); await shot('analytics');
+    await go('/control/parts'); await page.locator('.mr h2', { hasText: 'Seat seals' }).waitFor(); await page.locator('.cv canvas').waitFor(); await page.waitForTimeout(1500); await shot('parts'); await page.getByRole('button', { name: /Thruster/ }).click(); await page.locator('.mr').getByText('TI-0418').waitFor(); await page.getByRole('button', { name: 'Drawing' }).click(); await page.waitForTimeout(500); await shot('parts-drawing');
+    await page.getByRole('combobox').selectOption('0147'); await page.waitForURL(base + '/control/parts/0147'); await page.getByRole('button', { name: /Feed valve/ }).click(); await page.getByText('DV-0031').waitFor();
+    assert.equal((await page.goto(base + '/control/parts/9999')).status(), 404); await go('/mi/control'); await page.getByRole('heading', { level: 1 }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 }); await go('/control/parts'); await page.locator('.poster').waitFor(); assert.equal(await page.locator('.cv canvas').count(), 0, 'a phone waits for a tap'); await page.getByRole('button', { name: 'Turn it in 3D' }).click(); await page.locator('.cv canvas').waitFor();
+  },
+  async jet({ page, go, shot }) {
+    await go('/turnaround'); await page.locator('.jet .cv canvas').waitFor(); await page.locator('.hud.lost').waitFor(); assert.equal(await page.locator('.g1').count(), 8); assert.equal(await page.locator('.mtr li').count() > 8, true); assert.ok((await page.locator('.mtr li i i').first().boundingBox()).width > 20, 'the bars are drawn');
+    await page.locator('.jet').getByRole('button', { name: /^Engine/ }).click(); await page.getByRole('heading', { name: 'Engine: 2 of 5 signed' }).waitFor(); await page.getByRole('button', { name: 'Inside', exact: true }).click(); await page.waitForTimeout(600); await shot('jet-inside');
+    const time = () => page.locator('.hud [data-t]').innerText(); await page.locator('.gp').nth(2).scrollIntoViewIfNeeded(); const b = await page.locator('.gp').nth(2).boundingBox(); await page.mouse.move(b.x + b.width * 0.5, b.y + 40); assert.match(await time(), /^2:(29|30)$/); assert.equal(await page.locator('.hud.lost').count(), 0);
+    await page.getByRole('button', { name: 'Replay flight 65' }).click(); await page.waitForTimeout(900); await page.getByRole('button', { name: 'Pause' }).click(); assert.notEqual(await time(), '2:30', 'the replay moves');
+    await page.locator('.tele').getByText('See the numbers').click(); await page.locator('.tele').getByRole('row', { name: /Radio link.*Outside its limit/ }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 }); await go('/turnaround'); await page.locator('.jet .poster').waitFor(); assert.equal(await page.locator('.jet .cv canvas').count(), 0, 'a phone waits for a tap'); await page.getByRole('button', { name: 'Turn it in 3D' }).click(); await page.locator('.jet .cv canvas').waitFor();
+  },
   async record({ page, go, shot, base }) {
     await go('/units/0147'); await page.waitForTimeout(2000); await shot('unit'); await page.getByText('DV-0031').waitFor(); await page.getByText('Second signature on step 9').waitFor({ state: 'detached' }).catch(() => {});
     await go('/units/0147/pack'); await page.getByText('Missing').first().waitFor(); await shot('pack');
@@ -96,7 +116,8 @@ const suites = {
   },
   async home({ page, go, shot }) {
     await go('/'); const tip = page.locator('#f0'); assert.equal(await tip.isVisible(), false); await page.getByRole('button', { name: 'Why it matters' }).first().hover(); await tip.waitFor(); await shot('home-tip'); await page.mouse.move(700, 100); await tip.waitFor({ state: 'hidden' }); await page.getByRole('button', { name: 'Purpose and scope' }).first().focus(); await page.locator('#i0').waitFor();
-    await page.getByRole('heading', { name: 'Radio link', exact: true }).waitFor(); await page.getByText('In this demo that is problem F-12').waitFor(); await page.locator('.sense .pk').nth(3).hover(); await page.getByRole('heading', { name: 'Tank pressure', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Radio link', exact: true }).waitFor(); await page.getByText('In this demo that is problem F-12').waitFor(); await page.locator('.sj').scrollIntoViewIfNeeded(); await page.locator('.sj .cv canvas').waitFor(); await page.locator('.sj .lb:not([hidden])').waitFor(); await page.locator('.sj').getByRole('button', { name: 'Tanks' }).hover(); await page.getByRole('heading', { name: 'Tank pressure', exact: true }).waitFor();
+    { const b = await page.locator('.sj .lb [data-p=nose]').boundingBox(); await page.mouse.move(b.x + 8, b.y + b.height + 30, { steps: 3 }); await page.getByRole('heading', { name: 'Heat on the nose', exact: true }).waitFor(); }
     await page.getByRole('slider').fill('0'); await page.getByRole('button', { name: 'Play flight' }).click(); await page.waitForTimeout(900); assert.ok(Number(await page.getByRole('slider').inputValue()) > 5); await page.getByRole('button', { name: 'Pause' }).click(); await page.waitForTimeout(500); await shot('home-full', true);
     for (const p of ['/', '/mi', '/about']) { await go(p); await page.waitForTimeout(2800); await shot('home' + p.replace(/\W/g, '-')); }
   },
@@ -106,7 +127,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 // GitHub's runners are small, so fewer suites run at once there.
 const slots = Array.from({ length: process.env.CI ? 2 : names.length }, () => Promise.resolve());
 const results = await Promise.all(names.map((name, i) => (slots[i % slots.length] = slots[i % slots.length].then(async () => {
-  const port = 4310 + i, base = `http://localhost:${port}`, errors = [], t0 = Date.now();
+  const port = Number(process.env.E2E_PORT || 4310) + i, base = `http://localhost:${port}`, errors = [], t0 = Date.now();
   const srv = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, DATABASE_URL: '' }, stdio: 'ignore' });
   try {
     for (let k = 0; ; k++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch {} if (k > 100) throw new Error('server did not start'); await new Promise(r => setTimeout(r, 250)); }

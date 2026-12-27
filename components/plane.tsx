@@ -1,6 +1,3 @@
-'use client';
-import { useState } from 'react';
-import { fill, type Dict } from '@/lib/i18n';
 export type ZoneInfo = { id: string; name: string; state: 'done' | 'part' | 'none' | 'bad'; signed: number; checks: { id: string; title: string; state: 'done' | 'open' | 'bad' }[] };
 const SHAPE: Record<string, { d?: string[]; c?: [number, number, number][]; x: number; y: number}> = {
   wings: { d: ['M338 172 690 26h84l30 34v112z', 'M338 258 690 404h84l30-34V258z'], x: 690, y: 115 },
@@ -16,11 +13,4 @@ export function PlaneArt({ states, on, pick, hover, labels }: { hover?: (z: stri
   return <svg className="plane" viewBox="20 14 890 402" aria-hidden="true">{Object.entries(SHAPE).map(([z, s]) => <g key={z} className={`${pick ? 'pk' : ''} ${on === z ? 'sel' : ''}`} onClick={pick && (() => pick(z))} onPointerEnter={hover && (e => { if (e.pointerType === 'mouse') hover(z); })}>
     {s.d?.map(d => <path key={d} className={`z ${states[z]}`} d={d} />)}{s.c?.map(([x, y, r]) => <circle key={y} className={`z ${states[z]}`} cx={x} cy={y} r={r} />)}
     {labels && <text x={s.x} y={s.y} textAnchor="middle" className={tone(z)}>{labels[z]}</text>}</g>)}</svg>;
-}
-export function Plane({ zones, first, pre, t }: { zones: ZoneInfo[]; first: string; pre: string; t: Pick<Dict['fly'], 'signed' | 'done' | 'openW' | 'problem' | 'start' | 'carry' | 'see' | 'key'> }) {
-  const [on, set] = useState(first), z = zones.find(x => x.id === on)!;
-  return <div><PlaneArt states={Object.fromEntries(zones.map(x => [x.id, x.state]))} on={on} pick={set} labels={Object.fromEntries(zones.map(x => [x.id, `${x.name} ${x.signed}/${x.checks.length}`]))} />
-    <div className="zpick">{zones.map(x => <button key={x.id} aria-pressed={x.id === on} onClick={() => set(x.id)}><i className={x.state} />{x.name} <span>{x.signed}/{x.checks.length}</span><span className="vh"> {t.key[x.state]}</span></button>)}</div>
-    <div aria-live="polite"><div className="zh"><h2>{fill(t.signed, { z: z.name, a: z.signed, b: z.checks.length })}</h2>{z.state !== 'done' && <a href={`${pre}/turnaround/check/${z.id}`}>{z.state === 'bad' ? t.see : z.signed ? t.carry : t.start}</a>}</div>
-      <ul className="checks">{z.checks.map(c => <li key={c.id} className={c.state}><span>{c.title}</span><span>{c.state === 'done' ? t.done : c.state === 'bad' ? t.problem : t.openW}</span></li>)}</ul></div></div>;
 }

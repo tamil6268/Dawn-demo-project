@@ -1,0 +1,9 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { at, dot, elevation, lit, orbitOf, ORBITS, passes, period, speed, STATIONS, sun, unit } from '../lib/orbit.ts';
+const T = Date.UTC(2026, 11, 21, 12);
+test('a 500 km orbit takes about 94.6 minutes at 7.6 km a second', () => { assert.ok(Math.abs(period(500) / 60 - 94.6) < 0.2); assert.ok(Math.abs(speed(500) - 7.61) < 0.02); });
+test('a satellite never goes further north or south than its tilt allows', () => { for (const o of Object.values(ORBITS)) for (let i = 0; i < 200; i++) { const p = at(o, T + i * 60_000); assert.ok(Math.abs(p.lat) <= Math.min(o.inc, 180 - o.inc) + 1e-6); assert.ok(Math.abs(dot(p.dir, p.dir) - 1) < 1e-9); } });
+test('the track moves west on each lap, because the Earth turns under it', () => { const o = ORBITS['0079'], a = at(o, T), b = at(o, T + period(o.alt) * 1000); assert.ok(Math.abs(a.lat - b.lat) < 0.01); const d = ((b.lon - a.lon + 540) % 360) - 180; assert.ok(d < -22 && d > -26, String(d)); });
+test('the sun is over the tropic of Capricorn at noon Greenwich in December', () => { const s = sun(T); assert.ok(dot(s, unit(-23.4, 0)) > 0.9995); });
+test('passes are above the horizon and in order', () => { const ps = Object.values(ORBITS).flatMap(o => passes(o, T, 12)); assert.ok(ps.length > 10); for (const o of Object.values(ORBITS)) { const x = passes(o, T, 12); x.forEach((p, i) => { assert.ok(p.to >= p.from && p.to - p.from < 16 * 60_000); if (i) assert.ok(p.from >= x[i - 1].from); const s = STATIONS.find(s => s.id === p.station)!; assert.ok(elevation(o, s, (p.from + p.to) / 2) >= 5); }); } });
+test('every orbit has some shadow or none, and an unknown serial still gets one', () => { const o = ORBITS['0079']; let n = 0; for (let i = 0; i < 95; i++) n += +lit(o, T + i * 60_000); assert.ok(n > 50 && n <= 95); assert.ok(Number.isFinite(at(orbitOf('9999'), T).lat)); });
