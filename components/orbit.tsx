@@ -13,23 +13,25 @@ export function Orbit({ craft, t, pre, head, children }: { craft: Craft[]; t: Di
   useEffect(() => {
     const L = live.current, still = matchMedia('(prefers-reduced-motion: reduce)').matches, el = stage.current!, ctx = over.current!.getContext('2d')!; if (still) setRate(1);
     L.sim = Date.now(); setNow(L.sim); setFrom(L.sim); const first = orbits.find(c => c.serial === L.sel); if (first) { const p = at(first.o, L.sim); L.yaw = p.lon - (still ? 0 : 50); L.pitch = p.lat * 0.5; }
-    let raf = 0, prev = performance.now(), told = 0, seen = true, dirty = true, dpr = 1, w = 0, h = 0, box = { x: 0, y: 0, w: 0, h: 0 };
+    let raf = 0, prev = performance.now(), told = 0, seen = true, dirty = true, dpr = 1, fine = 1, every = 30, last2 = 0, slow = 0, w = 0, h = 0, box = { x: 0, y: 0, w: 0, h: 0 };
     const g = globe(gl.current!, () => { dirty = true; });
     const size = () => { const r = el.getBoundingClientRect(), s = space.current!.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); w = r.width; h = r.height; box = { x: s.left - r.left, y: s.top - r.top, w: s.width, h: s.height };
-      for (const c of [gl.current!, over.current!]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } dirty = true; };
+      for (const c of [gl.current!, over.current!]) { const k = c === gl.current ? dpr * fine : dpr; c.width = Math.round(w * k); c.height = Math.round(h * k); } dirty = true; };
+    // A computer that cannot keep up gets a softer Earth and fewer frames, so the buttons stay quick.
+    const ease = (ts: number) => { const gap = ts - last2; last2 = ts; if (gap > 3000 || every > 200) return; slow = gap > 70 ? slow + 1 : Math.max(0, slow - 0.2); if (slow < 6) return; slow = 0; [fine, every] = fine === 1 ? [0.6, 90] : [0.35, 400]; if (space.current) size(); };
     const ro = new ResizeObserver(() => { if (space.current) size(); }); ro.observe(el); ro.observe(space.current!); size();
     const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); io.observe(el);
     const big = setTimeout(() => { if (innerWidth > 900 && !(navigator as any).connection?.saveData) g?.sharpen(); }, 3500);
     let last = '';
     const frame = (ts: number) => {
-      raf = requestAnimationFrame(frame); const dt = Math.min(ts - prev, 100); if (!seen || document.hidden) { prev = ts; return; } if (dt < 30) return; prev = ts; L.sim += dt * L.rate;
+      raf = requestAnimationFrame(frame); const dt = Math.min(ts - prev, 500); if (!seen || document.hidden) { prev = last2 = ts; return; } ease(ts); if (dt < every) return; prev = ts; L.sim += dt * L.rate;
       const key = `${L.sel}${L.map}${L.follow}`; if (key !== last) { last = key; dirty = true; }
       const me = orbits.find(c => c.serial === L.sel), pos = me && at(me.o, L.sim);
       if (pos && L.follow && !L.map) { const d = ((pos.lon - L.yaw + 540) % 360) - 180, k = still ? 1 : 0.07; L.yaw += d * k; L.pitch += (pos.lat * 0.55 - L.pitch) * k; }
       if (still && !dirty && ts - told < 1000) return;
       const fw = unit(L.pitch, L.yaw), rt: Vec = [-Math.sin(L.yaw * RAD), Math.cos(L.yaw * RAD), 0], up: Vec = [fw[1] * rt[2] - fw[2] * rt[1], fw[2] * rt[0] - fw[0] * rt[2], fw[0] * rt[1] - fw[1] * rt[0]];
       const cx = box.x + box.w / 2, cy = box.y + box.h / 2 - (L.map ? 26 : 30), R = L.map ? Math.min(box.w - 8, (box.h - 90) * 2) / (2 * Math.PI) : Math.min(box.w, box.h - 90) * 0.44, v: View = { cx, cy, R, map: L.map, rt, up, fw, sun: sun(L.sim) };
-      dirty = !!g?.draw(v, dpr);
+      dirty = !!g?.draw(v, dpr * fine);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.lineCap = 'round'; ctx.font = `600 13px ${getComputedStyle(el).fontFamily}`;
       const proj = (d: Vec, r: number, lat: number, lon: number): [number, number, boolean] => { if (L.map) return [cx + lon * RAD * R, cy - lat * RAD * R, true]; const x = dot(d, rt) * r, y = dot(d, up) * r; return [cx + x * R, cy - y * R, dot(d, fw) > 0 || x * x + y * y > 1]; };
       const track = (o: (typeof orbits)[number]['o'], a: number, b: number, n: number, colour: string, width: number, fade: boolean) => { let q: [number, number, boolean] | null = null; for (let i = 0; i <= n; i++) { const p = at(o, L.sim + (a + ((b - a) * i) / n) * 60_000), s = proj(p.dir, p.r, p.lat, p.lon); if (q && (!L.map || Math.abs(s[0] - q[0]) < 200)) { ctx.globalAlpha = (s[2] ? 1 : 0.13) * (fade ? 0.08 + 0.92 * (i / n) : 0.4); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(s[0], s[1]); ctx.stroke(); } q = s; } ctx.globalAlpha = 1; };
