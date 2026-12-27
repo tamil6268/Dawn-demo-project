@@ -36,6 +36,7 @@ const suites = {
     const time = () => page.locator('.hud [data-t]').innerText(); await page.locator('.gp').nth(2).scrollIntoViewIfNeeded(); const b = await page.locator('.gp').nth(2).boundingBox(); await page.mouse.move(b.x + b.width * 0.5, b.y + 40); assert.match(await time(), /^2:(29|30)$/); assert.equal(await page.locator('.hud.lost').count(), 0);
     await page.getByRole('button', { name: 'Replay flight 65' }).click(); await page.waitForTimeout(900); await page.getByRole('button', { name: 'Pause' }).click(); assert.notEqual(await time(), '2:30', 'the replay moves');
     await page.locator('.tele').getByText('See the numbers').click(); await page.locator('.tele').getByRole('row', { name: /Radio link.*Outside its limit/ }).waitFor();
+    const plain = await page.context().newPage(); await plain.addInitScript(() => { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : f.call(this, k, ...a); }; }); await plain.goto(page.url()); await plain.getByText('This browser cannot show the 3D view').waitFor(); await plain.locator('.jet').getByRole('button', { name: /^Engine/ }).click(); await plain.getByRole('heading', { name: 'Engine: 2 of 5 signed' }).waitFor(); await plain.close(); // no 3D support
     await page.setViewportSize({ width: 390, height: 844 }); await go('/turnaround'); await page.locator('.jet .poster').waitFor(); assert.equal(await page.locator('.jet .cv canvas').count(), 0, 'a phone waits for a tap'); await page.getByRole('button', { name: 'Turn it in 3D' }).click(); await page.locator('.jet .cv canvas').waitFor();
   },
   async record({ page, go, shot, base }) {
@@ -123,7 +124,8 @@ const suites = {
   },
 };
 const only = process.argv.slice(2), names = Object.keys(suites).filter(n => !only.length || only.includes(n));
-const browser = await chromium.launch({ channel: 'chrome' });
+// GitHub's runners have no graphics card, so Chrome draws the 3D views in software there.
+const browser = await chromium.launch({ channel: 'chrome', args: process.env.CI ? ['--enable-unsafe-swiftshader', '--disable-gpu'] : [] });
 // GitHub's runners are small, so fewer suites run at once there.
 const slots = Array.from({ length: process.env.CI ? 2 : names.length }, () => Promise.resolve());
 const results = await Promise.all(names.map((name, i) => (slots[i % slots.length] = slots[i % slots.length].then(async () => {
@@ -131,11 +133,11 @@ const results = await Promise.all(names.map((name, i) => (slots[i % slots.length
   const srv = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, DATABASE_URL: '' }, stdio: 'ignore' });
   try {
     for (let k = 0; ; k++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch {} if (k > 100) throw new Error('server did not start'); await new Promise(r => setTimeout(r, 250)); }
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(); page.setDefaultTimeout(12000);
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(); page.setDefaultTimeout(process.env.CI ? 30000 : 12000);
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|status of (404|400|409)/.test(m.text())) errors.push(m.text()); });
     const api = { page, ctx, base, go: p => page.goto(base + p, { waitUntil: 'load' }), shot: (n, full = false) => page.screenshot({ path: `${shots}/${n}.png`, fullPage: full }) };
     try { await suites[name](api); } catch (e) { await page.screenshot({ path: `${shots}/FAIL-${name}.png` }).catch(() => {}); throw new Error(`${e.message.split('\n').slice(0, 4).join(' ')} at ${page.url()} ${e.stack.match(/e2e\.mjs:\d+/)?.[0] ?? ''}`); }
     assert.deepEqual(errors, []); return `ok   ${name} ${Date.now() - t0} ms`;
   } catch (e) { return `FAIL ${name}: ${e.message}`; } finally { srv.kill(); }
 }))));
-await browser.close(); console.log(results.join('\n')); process.exit(results.some(r => r.startsWith('FAIL')) ? 1 : 0);
+await browser.close(); console.log(results.join('\n')); if (process.env.GITHUB_ACTIONS) for (const x of results) if (x.startsWith('FAIL')) console.log(`::error::${x.replace(/\s+/g, ' ')}`); process.exit(results.some(r => r.startsWith('FAIL')) ? 1 : 0);
